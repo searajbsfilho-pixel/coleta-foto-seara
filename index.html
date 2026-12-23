@@ -48,11 +48,23 @@
 <main>
   <section id="telaLogin" hidden>
     <div class="cartao">
-      <p>Entre com o e-mail cadastrado. Você recebe um link de acesso.</p>
+      <p>Entre com o e-mail e a senha que você recebeu.</p>
       <label for="email">E-mail</label>
       <input id="email" type="email" autocomplete="email">
-      <p><button class="pri" id="btnEntrar">Enviar link de acesso</button></p>
+      <label for="senha">Senha</label>
+      <input id="senha" type="password" autocomplete="current-password">
+      <p><button class="pri" id="btnEntrar">Entrar</button></p>
       <p id="msgLogin" class="m"></p>
+    </div>
+  </section>
+
+  <section id="telaSenha" hidden>
+    <div class="cartao">
+      <b>Trocar senha</b>
+      <label for="novaSenha">Nova senha (mínimo 8 caracteres)</label>
+      <input id="novaSenha" type="password" autocomplete="new-password">
+      <p><button class="pri" id="btnSalvarSenha">Salvar senha</button> <button id="btnCancelarSenha">Cancelar</button></p>
+      <p id="msgSenha" class="m"></p>
     </div>
   </section>
 
@@ -170,8 +182,9 @@ async function iniciar() {
   if (!usuario) { $("quem").textContent = ""; return; }
   const { data } = await sb.from("perfil").select("papel").eq("user_id", usuario.id).maybeSingle();
   papel = data?.papel ?? "pendente";
-  $("quem").innerHTML = `${esc(usuario.email)} · <a href="#" id="sair">sair</a>`;
+  $("quem").innerHTML = `${esc(usuario.email)} · <a href="#" id="trocarSenha">trocar senha</a> · <a href="#" id="sair">sair</a>`;
   $("sair").onclick = async (e) => { e.preventDefault(); await sb.auth.signOut(); iniciar(); };
+  $("trocarSenha").onclick = (e) => { e.preventDefault(); $("telaSenha").hidden = false; $("novaSenha").focus(); };
   if (!["coletor", "revisor", "admin"].includes(papel)) { $("telaPendente").hidden = false; return; }
   $("telaApp").hidden = false;
   $("abaDiv").hidden = !["revisor", "admin"].includes(papel);
@@ -181,13 +194,23 @@ async function iniciar() {
   enviarFila();
 }
 $("btnEntrar").onclick = async () => {
-  const email = $("email").value.trim();
-  if (!email) return;
+  const email = $("email").value.trim(), password = $("senha").value;
+  if (!email || !password) return;
   $("btnEntrar").disabled = true;
-  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.href.split("#")[0] } });
+  const { error } = await sb.auth.signInWithPassword({ email, password });
   $("btnEntrar").disabled = false;
-  $("msgLogin").textContent = error ? "Não foi possível enviar: " + error.message : "Link enviado. Abra o e-mail neste aparelho.";
+  $("msgLogin").textContent = error ? "E-mail ou senha incorretos." : "";
+  if (!error) { $("senha").value = ""; iniciar(); }
 };
+$("senha").onkeydown = (e) => { if (e.key === "Enter") $("btnEntrar").click(); };
+$("btnSalvarSenha").onclick = async () => {
+  const password = $("novaSenha").value;
+  if (password.length < 8) { $("msgSenha").textContent = "Use pelo menos 8 caracteres."; return; }
+  const { error } = await sb.auth.updateUser({ password });
+  $("msgSenha").textContent = error ? "Não foi possível trocar: " + error.message : "Senha trocada.";
+  if (!error) { $("novaSenha").value = ""; setTimeout(() => ($("telaSenha").hidden = true), 1200); }
+};
+$("btnCancelarSenha").onclick = () => ($("telaSenha").hidden = true);
 sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" || ev === "SIGNED_OUT") iniciar(); });
 
 // ------------------------------------------------------------ catálogo
