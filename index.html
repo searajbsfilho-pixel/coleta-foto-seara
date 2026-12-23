@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coleta por foto · Fase 0</title>
+<style>
+  :root { --cor: #c8102e; --fundo: #f6f6f4; --linha: #ddd; --texto: #1d1d1b; --suave: #666; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--fundo); color: var(--texto); }
+  header { background: #fff; border-bottom: 1px solid var(--linha); padding: 12px 16px; display: flex; gap: 12px; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 2; }
+  header b { font-size: 17px; }
+  main { max-width: 720px; margin: 0 auto; padding: 16px; }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+  nav button { flex: 1; }
+  button, select, input { font: inherit; }
+  button { border: 1px solid var(--linha); background: #fff; border-radius: 8px; padding: 10px 12px; cursor: pointer; }
+  button.pri { background: var(--cor); color: #fff; border-color: var(--cor); }
+  button.ativo { border-color: var(--texto); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  label { display: block; font-weight: 600; margin: 14px 0 6px; }
+  input[type=text], input[type=email], select { width: 100%; padding: 10px; border: 1px solid var(--linha); border-radius: 8px; background: #fff; }
+  .cartao { background: #fff; border: 1px solid var(--linha); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+  .m { color: var(--suave); font-size: 14px; }
+  .aviso { background: #fff7e0; border: 1px solid #f0d78c; border-radius: 8px; padding: 10px; margin: 10px 0; font-size: 14px; }
+  .erro { background: #fdecec; border-color: #f2b8b8; }
+  .ok { background: #eaf6ec; border-color: #b9dfc0; }
+  .fotos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .fotos figure { margin: 0; position: relative; }
+  .fotos img { width: 100%; aspect-ratio: 3/4; object-fit: cover; border-radius: 8px; border: 1px solid var(--linha); }
+  .fotos figcaption { font-size: 12px; }
+  .fotos .x { position: absolute; top: 4px; right: 4px; padding: 2px 8px; }
+  .item { display: grid; grid-template-columns: 56px 1fr; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--linha); }
+  .item img { width: 56px; height: 56px; object-fit: contain; background: #fafafa; border-radius: 6px; }
+  .item .nome { font-size: 14px; }
+  .opcoes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .opcoes button { padding: 8px 4px; font-size: 14px; }
+  .opcoes button.sel-presente { background: #1f7a3a; color: #fff; border-color: #1f7a3a; }
+  .opcoes button.sel-ausente { background: #b3261e; color: #fff; border-color: #b3261e; }
+  .opcoes button.sel-fora_do_mix { background: #555; color: #fff; border-color: #555; }
+  .rodape { position: sticky; bottom: 0; background: var(--fundo); padding: 12px 0; }
+  .rodape button { width: 100%; padding: 14px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header><b>Coleta por foto · Fase 0</b><span id="quem" class="m"></span></header>
+<main>
+  <section id="telaLogin" hidden>
+    <div class="cartao">
+      <p>Entre com o e-mail cadastrado. Você recebe um link de acesso.</p>
+      <label for="email">E-mail</label>
+      <input id="email" type="email" autocomplete="email">
+      <p><button class="pri" id="btnEntrar">Enviar link de acesso</button></p>
+      <p id="msgLogin" class="m"></p>
+    </div>
+  </section>
+
+  <section id="telaPendente" hidden>
+    <div class="aviso">Seu acesso ainda não foi liberado. Peça ao responsável pela Fase 0.</div>
+  </section>
+
+  <section id="telaApp" hidden>
+    <nav>
+      <button data-aba="nova" class="ativo">Nova coleta</button>
+      <button data-aba="conferir">Conferir coleta</button>
+      <button data-aba="divergencias" id="abaDiv" hidden>Divergências</button>
+      <button data-aba="fila">Fila <span id="nFila"></span></button>
+    </nav>
+
+    <!-- NOVA COLETA -->
+    <div id="aba-nova">
+      <div class="cartao">
+        <label for="pdv">Loja (PDV)</label>
+        <input id="pdv" type="text" list="pdvs" placeholder="ex.: Loja 001 - Centro">
+        <datalist id="pdvs"></datalist>
+        <label for="categoria">Categoria</label>
+        <select id="categoria"></select>
+        <label for="cenario">Cenário</label>
+        <select id="cenario">
+          <option value="">normal</option>
+          <option>geladeira_reflexo</option><option>loja_pequena</option>
+          <option>gondola_baguncada</option><option>item_ausente</option>
+          <option>concorrente_parecido</option>
+        </select>
+      </div>
+
+      <div class="cartao">
+        <b>Fotos da gôndola</b> <span class="m">(até 3, tiradas agora)</span>
+        <div class="fotos" id="fotos"></div>
+        <p><label class="m" style="font-weight:400"><button type="button" id="btnFoto">Tirar foto</button></label>
+          <input id="inFoto" type="file" accept="image/*" capture="environment" hidden></p>
+        <div id="avisoFoto"></div>
+      </div>
+
+      <div class="cartao">
+        <b>Gabarito</b>
+        <p class="m">Marque o que você vê na loja, item por item. Não olhe a resposta de ninguém.</p>
+        <div id="itensNova"></div>
+      </div>
+      <div class="rodape"><button class="pri" id="btnSalvar">Salvar e enviar</button></div>
+      <div id="msgNova"></div>
+    </div>
+
+    <!-- CONFERIR (PESSOA 2) -->
+    <div id="aba-conferir" hidden>
+      <div class="cartao">
+        <p class="m">Coletas feitas por outra pessoa nos últimos 3 dias. Confira na loja, sem ver as fotos nem as marcações dela.</p>
+        <div id="listaConferir"></div>
+      </div>
+      <div id="formConferir" hidden>
+        <div class="cartao"><b id="tituloConferir"></b><div id="itensConferir"></div></div>
+        <div class="rodape"><button class="pri" id="btnConferir">Salvar conferência</button></div>
+      </div>
+      <div id="msgConferir"></div>
+    </div>
+
+    <!-- DIVERGÊNCIAS (PESSOA 3) -->
+    <div id="aba-divergencias" hidden>
+      <div class="cartao"><p class="m">Itens em que a pessoa 1 e a pessoa 2 discordaram. Confira e decida.</p>
+        <div id="listaDiv"></div></div>
+    </div>
+
+    <!-- FILA -->
+    <div id="aba-fila" hidden>
+      <div class="cartao">
+        <p class="m">Tudo fica guardado neste aparelho até o envio terminar. Sem internet, o envio tenta de novo quando a conexão voltar.</p>
+        <div id="listaFila"></div>
+        <p><button id="btnReenviar">Tentar enviar agora</button></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="config.js"></script>
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } = window.CONFIG;
+const sb = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+const $ = (id) => document.getElementById(id);
+const ROTULO = { presente: "Tem", ausente: "Não tem", fora_do_mix: "Fora do mix" };
+const MAX_FOTOS = 3, LADO_MAX = 2400;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+let usuario = null, papel = "", produtos = [];
+let nova = { fotos: [], marcas: {} };
+let conferindo = null, marcasConferir = {};
+
+// ------------------------------------------------------------ fila local (IndexedDB)
+const db = await new Promise((ok, falha) => {
+  const r = indexedDB.open("coleta_foto", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("fila", { keyPath: "id" });
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => falha(r.error);
+});
+const fila = {
+  op(modo, fn) { return new Promise((ok, falha) => { const t = db.transaction("fila", modo); const r = fn(t.objectStore("fila")); t.oncomplete = () => ok(r?.result); t.onerror = () => falha(t.error); }); },
+  por(t) { return this.op("readwrite", (s) => s.put(t)); },
+  tirar(id) { return this.op("readwrite", (s) => s.delete(id)); },
+  todas() { return this.op("readonly", (s) => s.getAll()); },
+};
+
+// ------------------------------------------------------------ login
+async function iniciar() {
+  const { data: { session } } = await sb.auth.getSession();
+  usuario = session?.user ?? null;
+  $("telaLogin").hidden = !!usuario;
+  $("telaApp").hidden = $("telaPendente").hidden = true;
+  if (!usuario) { $("quem").textContent = ""; return; }
+  const { data } = await sb.from("perfil").select("papel").eq("user_id", usuario.id).maybeSingle();
+  papel = data?.papel ?? "pendente";
+  $("quem").innerHTML = `${esc(usuario.email)} · <a href="#" id="sair">sair</a>`;
+  $("sair").onclick = async (e) => { e.preventDefault(); await sb.auth.signOut(); iniciar(); };
+  if (!["coletor", "revisor", "admin"].includes(papel)) { $("telaPendente").hidden = false; return; }
+  $("telaApp").hidden = false;
+  $("abaDiv").hidden = !["revisor", "admin"].includes(papel);
+  await carregarProdutos();
+  montarNova();
+  atualizarFila();
+  enviarFila();
+}
+$("btnEntrar").onclick = async () => {
+  const email = $("email").value.trim();
+  if (!email) return;
+  $("btnEntrar").disabled = true;
+  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.href.split("#")[0] } });
+  $("btnEntrar").disabled = false;
+  $("msgLogin").textContent = error ? "Não foi possível enviar: " + error.message : "Link enviado. Abra o e-mail neste aparelho.";
+};
+sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" || ev === "SIGNED_OUT") iniciar(); });
+
+// ------------------------------------------------------------ catálogo
+async function carregarProdutos() {
+  const { data, error } = await sb.from("produto").select("cod,nome,categoria,gramas").order("categoria").order("nome");
+  if (!error && data?.length) { produtos = data; localStorage.setItem("produtos", JSON.stringify(data)); }
+  else produtos = JSON.parse(localStorage.getItem("produtos") || "[]");  // sem internet: usa o último baixado
+  const cats = [...new Set(produtos.map((p) => p.categoria))];
+  $("categoria").innerHTML = cats.map((c) => `<option ${c === "Mortadelas" ? "selected" : ""}>${esc(c)}</option>`).join("");
+  const pdvs = JSON.parse(localStorage.getItem("pdvs") || "[]");
+  $("pdvs").innerHTML = pdvs.map((p) => `<option value="${esc(p)}">`).join("");
+}
+const thumb = (cod) => `${SUPABASE_URL}/storage/v1/object/public/embalagens/${encodeURIComponent(cod)}.jpg`;
+
+function listaItens(destino, categoria, marcas, apenas) {
+  const itens = produtos.filter((p) => p.categoria === categoria && (!apenas || apenas.includes(p.cod)));
+  destino.innerHTML = itens.map((p) => `
+    <div class="item"><img loading="lazy" src="${thumb(p.cod)}" alt="">
+      <div class="nome">${esc(p.nome)}<br><span class="m">cód. ${esc(p.cod)}</span></div>
+      <div class="opcoes">${Object.entries(ROTULO).map(([v, r]) =>
+        `<button type="button" data-cod="${esc(p.cod)}" data-v="${v}" class="${marcas[p.cod] === v ? "sel-" + v : ""}">${r}</button>`).join("")}</div>
+    </div>`).join("") || '<p class="m">Nenhum produto nesta categoria.</p>';
+  destino.onclick = (e) => {
+    const b = e.target.closest("button[data-cod]");
+    if (!b) return;
+    marcas[b.dataset.cod] = b.dataset.v;
+    b.parentElement.querySelectorAll("button").forEach((x) => (x.className = x === b ? "sel-" + x.dataset.v : ""));
+  };
+  return itens.map((p) => p.cod);
+}
+
+// ------------------------------------------------------------ nova coleta
+function montarNova() {
+  nova = { id: crypto.randomUUID(), fotos: [], marcas: {} };
+  $("avisoFoto").innerHTML = "";
+  desenharFotos();
+  nova.cods = listaItens($("itensNova"), $("categoria").value, nova.marcas);
+}
+$("categoria").onchange = () => { nova.marcas = {}; nova.cods = listaItens($("itensNova"), $("categoria").value, nova.marcas); };
+$("btnFoto").onclick = () => { if (nova.fotos.length < MAX_FOTOS) $("inFoto").click(); };
+$("inFoto").onchange = async (e) => {
+  const arq = e.target.files[0];
+  e.target.value = "";
+  if (!arq) return;
+  const foto = await prepararFoto(arq);
+  nova.fotos.push(foto);
+  desenharFotos();
+  $("avisoFoto").innerHTML = foto.problema
+    ? `<div class="aviso">Foto ${nova.fotos.length}: ${esc(foto.problema)}. Recomendo apagar e tirar outra.</div>` : "";
+};
+function desenharFotos() {
+  $("fotos").innerHTML = nova.fotos.map((f, i) => `<figure><img src="${URL.createObjectURL(f.blob)}" alt="">
+    <button class="x" data-i="${i}" type="button">×</button><figcaption class="m">${f.largura}×${f.altura}${f.problema ? " · ⚠" : ""}</figcaption></figure>`).join("");
+  $("fotos").querySelectorAll(".x").forEach((b) => (b.onclick = () => { nova.fotos.splice(+b.dataset.i, 1); desenharFotos(); }));
+  $("btnFoto").disabled = nova.fotos.length >= MAX_FOTOS;
+}
+
+async function prepararFoto(arq) {
+  const bmp = await createImageBitmap(arq);
+  const k = Math.min(1, LADO_MAX / Math.max(bmp.width, bmp.height));
+  const c = new OffscreenCanvas(Math.round(bmp.width * k), Math.round(bmp.height * k));
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  const blob = await c.convertToBlob({ type: "image/jpeg", quality: 0.9 });
+  const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return { id: crypto.randomUUID(), blob, sha256: hash, largura: c.width, altura: c.height, problema: checarQualidade(bmp) };
+}
+// Checagem rápida no aparelho (escura, borrada, pequena). Limites a calibrar com as fotos reais.
+function checarQualidade(bmp) {
+  const w = 320, h = Math.round(bmp.height * (w / bmp.width));
+  const c = new OffscreenCanvas(w, h), ctx = c.getContext("2d");
+  ctx.drawImage(bmp, 0, 0, w, h);
+  const px = ctx.getImageData(0, 0, w, h).data, L = new Float32Array(w * h);
+  let soma = 0;
+  for (let i = 0; i < w * h; i++) { L[i] = 0.299 * px[4 * i] + 0.587 * px[4 * i + 1] + 0.114 * px[4 * i + 2]; soma += L[i]; }
+  const media = soma / (w * h);
+  let s = 0, s2 = 0, n = 0;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x, lap = 4 * L[i] - L[i - 1] - L[i + 1] - L[i - w] - L[i + w];
+    s += lap; s2 += lap * lap; n++;
+  }
+  const nitidez = s2 / n - (s / n) ** 2;
+  const p = [];
+  if (Math.min(bmp.width, bmp.height) < 1000) p.push("resolução baixa");
+  if (media < 45) p.push("muito escura");
+  if (nitidez < 60) p.push("parece borrada");
+  return p.join(", ");
+}
+
+$("btnSalvar").onclick = async () => {
+  const pdv = $("pdv").value.trim(), faltam = nova.cods.filter((c) => !nova.marcas[c]);
+  const msg = (t, cls = "") => ($("msgNova").innerHTML = `<div class="aviso ${cls}">${t}</div>`);
+  if (!pdv) return msg("Informe a loja.", "erro");
+  if (!nova.fotos.length) return msg("Tire ao menos uma foto.", "erro");
+  if (faltam.length) return msg(`Faltam ${faltam.length} itens sem marcação.`, "erro");
+  const ruins = nova.fotos.filter((f) => f.problema).length;
+  if (ruins && !confirm(`${ruins} foto(s) com possível problema de qualidade. Enviar mesmo assim?`)) return;
+  const tarefa = {
+    id: nova.id, tipo: "coleta", criado: new Date().toISOString(), pdv, categoria: $("categoria").value,
+    cenario: $("cenario").value, fotos: nova.fotos,
+    itens: nova.cods.map((cod) => ({ cod, valor: nova.marcas[cod] })), etapa: 0,
+  };
+  await fila.por(tarefa);  // nada se perde: grava no aparelho antes de enviar
+  const pdvs = [pdv, ...JSON.parse(localStorage.getItem("pdvs") || "[]").filter((p) => p !== pdv)].slice(0, 30);
+  localStorage.setItem("pdvs", JSON.stringify(pdvs));
+  msg("Coleta salva no aparelho. Enviando…", "ok");
+  montarNova();
+  await atualizarFila();
+  await enviarFila();
+};
+
+// ------------------------------------------------------------ envio (idempotente: repetir não duplica)
+let enviando = false;
+async function enviarFila() {
+  if (enviando || !usuario) return;
+  enviando = true;
+  try {
+    for (const t of await fila.todas()) {
+      try { await (t.tipo === "coleta" ? enviarColeta(t) : enviarGabarito(t)); await fila.tirar(t.id); }
+      catch (e) { t.ultimoErro = String(e.message || e); await fila.por(t); }
+    }
+  } finally { enviando = false; await atualizarFila(); }
+}
+async function enviarColeta(t) {
+  const chk = ({ error }) => { if (error) throw error; };
+  chk(await sb.from("coleta").upsert({
+    id: t.id, pdv: t.pdv, categoria: t.categoria, cenario: t.cenario,
+    criado_em_aparelho: t.criado, aparelho: navigator.userAgent.slice(0, 300),
+  }, { onConflict: "id", ignoreDuplicates: true }));
+  for (const [i, f] of t.fotos.entries()) {
+    const caminho = `coletas/${t.id}/${i + 1}.jpg`;
+    const { error } = await sb.storage.from("fotos").upload(caminho, f.blob, { contentType: "image/jpeg", upsert: false });
+    if (error && !/exist|duplicate/i.test(error.message)) throw error;
+    chk(await sb.from("foto").upsert({ id: f.id, coleta_id: t.id, ordem: i + 1, caminho, sha256: f.sha256, largura: f.largura, altura: f.altura },
+      { onConflict: "id", ignoreDuplicates: true }));
+  }
+  chk(await sb.rpc("registrar_gabarito", { p_coleta: t.id, p_itens: t.itens }));
+  chk(await sb.rpc("finalizar_coleta", { p_coleta: t.id }));
+}
+async function enviarGabarito(t) {
+  const { error } = await sb.rpc("registrar_gabarito", { p_coleta: t.coleta, p_itens: t.itens });
+  if (error) throw error;
+}
+async function atualizarFila() {
+  const ts = await fila.todas();
+  $("nFila").textContent = ts.length ? `(${ts.length})` : "";
+  $("listaFila").innerHTML = ts.map((t) => `<p>${t.tipo === "coleta" ? `Coleta ${esc(t.pdv)} · ${esc(t.categoria)} · ${t.fotos.length} foto(s)` : "Conferência"}
+    <br><span class="m">${new Date(t.criado).toLocaleString("pt-BR")}${t.ultimoErro ? " · erro: " + esc(t.ultimoErro) : " · aguardando"}</span></p>`).join("")
+    || '<p class="m">Nada pendente.</p>';
+}
+$("btnReenviar").onclick = enviarFila;
+addEventListener("online", enviarFila);
+setInterval(enviarFila, 60000);
+
+// ------------------------------------------------------------ conferir (pessoa 2)
+async function carregarConferir() {
+  $("formConferir").hidden = true;
+  const { data, error } = await sb.rpc("coletas_para_conferir");
+  $("listaConferir").innerHTML = error ? `<div class="aviso erro">${esc(error.message)}</div>`
+    : data.map((c) => `<p><button type="button" data-id="${c.id}" data-cat="${esc(c.categoria)}" data-pdv="${esc(c.pdv)}">${esc(c.pdv)} · ${esc(c.categoria)}</button>
+      <span class="m">${new Date(c.recebido_em).toLocaleString("pt-BR")}</span></p>`).join("") || '<p class="m">Nenhuma coleta aguardando conferência.</p>';
+  $("listaConferir").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+    conferindo = { id: b.dataset.id, categoria: b.dataset.cat };
+    marcasConferir = {};
+    $("tituloConferir").textContent = `${b.dataset.pdv} · ${b.dataset.cat}`;
+    conferindo.cods = listaItens($("itensConferir"), b.dataset.cat, marcasConferir);
+    $("formConferir").hidden = false;
+  }));
+}
+$("btnConferir").onclick = async () => {
+  const faltam = conferindo.cods.filter((c) => !marcasConferir[c]);
+  if (faltam.length) { $("msgConferir").innerHTML = `<div class="aviso erro">Faltam ${faltam.length} itens sem marcação.</div>`; return; }
+  await fila.por({ id: crypto.randomUUID(), tipo: "gabarito", criado: new Date().toISOString(), coleta: conferindo.id,
+                   itens: conferindo.cods.map((cod) => ({ cod, valor: marcasConferir[cod] })) });
+  $("msgConferir").innerHTML = '<div class="aviso ok">Conferência salva. Enviando…</div>';
+  await enviarFila();
+  carregarConferir();
+};
+
+// ------------------------------------------------------------ divergências (pessoa 3)
+async function carregarDivergencias() {
+  const { data, error } = await sb.rpc("divergencias");
+  if (error) { $("listaDiv").innerHTML = `<div class="aviso erro">${esc(error.message)}</div>`; return; }
+  $("listaDiv").innerHTML = data.map((d) => `<div class="item"><img src="${thumb(d.cod)}" alt="">
+      <div class="nome">${esc(d.nome)}<br><span class="m">${esc(d.pdv)} · pessoa 1: ${ROTULO[d.pessoa1]} · pessoa 2: ${ROTULO[d.pessoa2]}</span></div>
+      <div class="opcoes">${Object.entries(ROTULO).map(([v, r]) =>
+        `<button type="button" data-coleta="${d.coleta_id}" data-cod="${esc(d.cod)}" data-v="${v}" class="${d.final === v ? "sel-" + v : ""}">${r}</button>`).join("")}</div></div>`).join("")
+    || '<p class="m">Nenhuma divergência.</p>';
+  $("listaDiv").onclick = async (e) => {
+    const b = e.target.closest("button[data-cod]");
+    if (!b) return;
+    const { error } = await sb.rpc("registrar_gabarito", { p_coleta: b.dataset.coleta, p_itens: [{ cod: b.dataset.cod, valor: b.dataset.v }] });
+    if (error) alert(error.message); else carregarDivergencias();
+  };
+}
+
+// ------------------------------------------------------------ abas
+document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => {
+  document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("ativo", x === b));
+  for (const a of ["nova", "conferir", "divergencias", "fila"]) $("aba-" + a).hidden = a !== b.dataset.aba;
+  if (b.dataset.aba === "conferir") carregarConferir();
+  if (b.dataset.aba === "divergencias") carregarDivergencias();
+  if (b.dataset.aba === "fila") atualizarFila();
+}));
+
+iniciar();
+</script>
+</body>
+</html>
